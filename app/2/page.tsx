@@ -20,7 +20,7 @@ import GallerySection  from "@/components/GallerySection";
 import RSVPSection     from "@/components/RSVPSection";
 import FooterSection   from "@/components/FooterSection";
 
-export default function HomePage() {
+export default function Design2Page() {
   const [revealed, setRevealed] = useState(false);
   const mainRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);

@@ -21,6 +21,21 @@ function OrnamentDivider() {
 export default function GallerySection() {
   const sectionRef = useRef<HTMLElement>(null);
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
+  // Photos managed from /admin. Empty -> keep the original placeholders.
+  const [photos, setPhotos] = useState<{ id: string; url: string; caption?: string }[]>([]);
+
+  useEffect(() => {
+    let live = true;
+    fetch("/api/media/gallery?g=d2", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((j) => live && setPhotos(j.photos ?? []))
+      .catch(() => {});
+    return () => { live = false; };
+  }, []);
+
+  const items = photos.length
+    ? photos.map((p) => ({ src: p.url as string | null, caption: p.caption ?? "" }))
+    : WEDDING.galleryCaptions.map((c) => ({ src: null as string | null, caption: c }));
 
   useEffect(() => {
     const el = sectionRef.current;
@@ -53,29 +68,34 @@ export default function GallerySection() {
           margin: "0 auto",
           fontStyle: "italic",
         }}>
-          Replace each placeholder with your own photos once you have them ready.
+          {photos.length ? "Moments from our journey together." : "Replace each placeholder with your own photos once you have them ready."}
         </p>
       </div>
 
       <div className="gallery-grid reveal reveal-delay-2">
-        {WEDDING.galleryCaptions.map((caption, i) => (
+        {items.map(({ src, caption }, i) => (
           <div
             key={i}
             className="gallery-item"
             onClick={() => setLightboxIdx(i)}
             role="button"
-            aria-label={`View: ${caption}`}
+            aria-label={`View: ${caption || `Photo ${i + 1}`}`}
           >
-            <div
-              className="gallery-ph"
-              style={{
-                background: GALLERY_SHADES[i % GALLERY_SHADES.length],
-                minHeight: GALLERY_HEIGHTS[i] ?? 160,
-              }}
-            >
-              <span>📷<br />Photo {i + 1}</span>
-            </div>
-            <div className="gallery-cap">{caption}</div>
+            {src ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={src} alt={caption} loading="lazy" style={{ display: "block", width: "100%", height: "auto" }} />
+            ) : (
+              <div
+                className="gallery-ph"
+                style={{
+                  background: GALLERY_SHADES[i % GALLERY_SHADES.length],
+                  minHeight: GALLERY_HEIGHTS[i] ?? 160,
+                }}
+              >
+                <span>📷<br />Photo {i + 1}</span>
+              </div>
+            )}
+            {caption && <div className="gallery-cap">{caption}</div>}
           </div>
         ))}
       </div>
@@ -94,6 +114,10 @@ export default function GallerySection() {
             ✕
           </button>
           <div className="lightbox-inner">
+            {items[lightboxIdx]?.src ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={items[lightboxIdx].src!} alt={items[lightboxIdx].caption} style={{ maxWidth: "100%", maxHeight: "75vh", borderRadius: 8 }} />
+            ) : (
             <div
               className="lightbox-ph"
               style={{
@@ -108,7 +132,8 @@ export default function GallerySection() {
                 </span>
               </span>
             </div>
-            <p className="lightbox-caption">{WEDDING.galleryCaptions[lightboxIdx]}</p>
+            )}
+            <p className="lightbox-caption">{items[lightboxIdx]?.caption}</p>
           </div>
         </div>
       )}
