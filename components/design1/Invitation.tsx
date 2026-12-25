@@ -5,9 +5,11 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
 import dynamic from "next/dynamic";
 import Image from "next/image";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { DESIGN1 as D } from "@/lib/design1";
 import { useMedia } from "@/components/MediaProvider";
+import { useWishes } from "@/components/useWishes";
+import { timeAgo } from "@/lib/wishes/types";
 import PhotoShowcase from "@/components/motion/PhotoShowcase";
 import { use3D } from "@/components/motion/use3D";
 import type { LampState } from "@/components/three/LampScene";
@@ -460,84 +462,18 @@ function Story() {
   );
 }
 
-type Wish = { id: string; name: string; message: string; ts: number };
-const WISH_KEY = "design1-wishes";
-
-// Wishes live in localStorage, exposed to React as an external store.
-let memoryWishes = "[]"; // fallback when storage is blocked
-const wishListeners = new Set<() => void>();
-const subscribeWishes = (cb: () => void) => {
-  wishListeners.add(cb);
-  window.addEventListener("storage", cb);
-  return () => {
-    wishListeners.delete(cb);
-    window.removeEventListener("storage", cb);
-  };
-};
-const readWishes = () => {
-  try {
-    return localStorage.getItem(WISH_KEY) ?? memoryWishes;
-  } catch {
-    return memoryWishes;
-  }
-};
-const readWishesServer = () => "[]";
-const saveWishes = (list: Wish[]) => {
-  memoryWishes = JSON.stringify(list);
-  try {
-    localStorage.setItem(WISH_KEY, memoryWishes);
-  } catch {
-    /* storage full / blocked — kept in memory for this visit */
-  }
-  wishListeners.forEach((cb) => cb());
-};
-
-function timeAgo(ts: number) {
-  const m = Math.floor((Date.now() - ts) / 60000);
-  if (m < 1) return "just now";
-  if (m < 60) return `${m} min ago`;
-  const h = Math.floor(m / 60);
-  if (h < 24) return `${h} hour${h > 1 ? "s" : ""} ago`;
-  const d = Math.floor(h / 24);
-  return `${d} day${d > 1 ? "s" : ""} ago`;
-}
-
 function Wishes() {
   const { m } = useMedia();
-  const rawWishes = useSyncExternalStore(subscribeWishes, readWishes, readWishesServer);
-  const wishes = useMemo<Wish[]>(() => {
-    try {
-      return JSON.parse(rawWishes);
-    } catch {
-      return [];
-    }
-  }, [rawWishes]);
+  const { wallRef, wishes, state, sending, note, send } = useWishes();
   const [name, setName] = useState("");
   const [message, setMessage] = useState("");
-  const [sent, setSent] = useState(false);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const n = name.trim();
-    const m = message.trim();
-    if (!n || !m) return;
-    const wish: Wish = { id: `${Date.now()}`, name: n, message: m, ts: Date.now() };
-    const next = [wish, ...wishes].slice(0, 50);
-    saveWishes(next);
-    setName("");
-    setMessage("");
-    setSent(true);
-    window.setTimeout(() => setSent(false), 3500);
-    if (D.wishesEndpointUrl) {
-      try {
-        await fetch(D.wishesEndpointUrl, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ clientId: D.clientId, name: n, message: m }),
-        });
-      } catch {
-        /* the wish is still saved locally */
-      }
+    if (sending || !name.trim() || !message.trim()) return;
+    if (await send(name, message)) {
+      setName("");
+      setMessage("");
     }
   };
 
@@ -566,11 +502,11 @@ function Wishes() {
               <IconPen />
               <textarea value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Write your wishes here... *" required maxLength={400} rows={3} />
             </label>
-            <button type="submit" className={s.sendBtn}>
-              <IconSend /> Send Wishes
+            <button type="submit" className={s.sendBtn} disabled={sending}>
+              <IconSend /> {sending ? "Sending…" : "Send Wishes"}
             </button>
-            <p className={`${s.sentNote} ${sent ? s.sentNoteIn : ""}`} role="status">
-              Thank you — your blessing means the world to us. 🪔
+            <p className={`${s.sentNote} ${note ? s.sentNoteIn : ""}`} role="status">
+              {note && note !== "sent" ? note : "Thank you — your blessing means the world to us. 🪔"}
             </p>
           </form>
         </div>
@@ -578,14 +514,14 @@ function Wishes() {
         <Image src={m("wh-bottom-phone-v1.webp")} alt="" width={1024} height={164} sizes="(min-width:768px) 560px, 100vw" className={s.img} />
         <Image src={m("wh-top-phone-v1.webp")} alt="" width={1024} height={106} sizes="(min-width:768px) 560px, 100vw" className={`${s.img} ${s.imgTuck} ${s.fadeTop}`} />
 
-        <div className={`${s.wishList} ${s.reveal}`}>
+        <div ref={wallRef} className={`${s.wishList} ${s.reveal}`}>
           <span className={s.heartIcon}>
             <Heart />
           </span>
           <h2 className={s.script}>Blessings &amp; Wishes</h2>
           <Divider />
           {wishes.length === 0 ? (
-            <p className={s.emptyWishes}>Be the first to send a blessing to {D.bride.name} &amp; {D.groom.name}.</p>
+            <p className={s.emptyWishes}>{state === "error" ? "Blessings couldn't be loaded just now." : state === "loading" ? "Loading blessings…" : <>Be the first to send a blessing to {D.bride.name} &amp; {D.groom.name}.</>}</p>
           ) : (
             <ul className={s.cards}>
               {wishes.map((w) => (

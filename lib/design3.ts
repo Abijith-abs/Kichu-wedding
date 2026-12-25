@@ -44,13 +44,6 @@ export const DESIGN3 = {
   /** Background music. Empty string = no sound button. */
   musicUrl: "/music/vaibhavam.mp3",
 
-  /**
-   * Optional endpoint that receives guest blessings as JSON
-   * { clientId, name, message }. Empty = kept on the visitor's device only.
-   */
-  wishesEndpointUrl: "",
-  clientId: WEDDING.rsvp.clientId,
-
   hashtag: WEDDING.hashtag,
 
   quote:

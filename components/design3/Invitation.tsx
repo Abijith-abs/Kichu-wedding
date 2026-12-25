@@ -7,6 +7,8 @@ import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { DESIGN3 as D } from "@/lib/design3";
 import { useMedia } from "@/components/MediaProvider";
+import { useWishes } from "@/components/useWishes";
+import { timeAgo } from "@/lib/wishes/types";
 import PhotoShowcase from "@/components/motion/PhotoShowcase";
 import { use3D } from "@/components/motion/use3D";
 import { useSmoothScroll } from "@/components/motion/useSmoothScroll";
@@ -224,80 +226,19 @@ function downloadIcs() {
   URL.revokeObjectURL(url);
 }
 
-/* ───────────────────────── blessings store (localStorage) ───────────────────────── */
-type Wish = { id: string; name: string; message: string; ts: number };
-const WISH_KEY = "design3-wishes";
-let memoryWishes = "[]"; // fallback when storage is blocked
-const wishListeners = new Set<() => void>();
-const subscribeWishes = (cb: () => void) => {
-  wishListeners.add(cb);
-  window.addEventListener("storage", cb);
-  return () => {
-    wishListeners.delete(cb);
-    window.removeEventListener("storage", cb);
-  };
-};
-const readWishes = () => {
-  try {
-    return localStorage.getItem(WISH_KEY) ?? memoryWishes;
-  } catch {
-    return memoryWishes;
-  }
-};
-const readWishesServer = () => "[]";
-const saveWishes = (list: Wish[]) => {
-  memoryWishes = JSON.stringify(list);
-  try {
-    localStorage.setItem(WISH_KEY, memoryWishes);
-  } catch {
-    /* storage blocked — kept in memory for this visit */
-  }
-  wishListeners.forEach((cb) => cb());
-};
-function timeAgo(ts: number) {
-  const m = Math.floor((Date.now() - ts) / 60000);
-  if (m < 1) return "just now";
-  if (m < 60) return `${m} min ago`;
-  const h = Math.floor(m / 60);
-  if (h < 24) return `${h} hour${h > 1 ? "s" : ""} ago`;
-  const d = Math.floor(h / 24);
-  return `${d} day${d > 1 ? "s" : ""} ago`;
-}
-
+/* ───────────────────────── blessings ───────────────────────── */
 function Blessings() {
   const { bg } = useMedia();
-  const raw = useSyncExternalStore(subscribeWishes, readWishes, readWishesServer);
-  const wishes = useMemo<Wish[]>(() => {
-    try {
-      return JSON.parse(raw);
-    } catch {
-      return [];
-    }
-  }, [raw]);
+  const { wallRef, wishes, state, sending, note, send } = useWishes();
   const [name, setName] = useState("");
   const [message, setMessage] = useState("");
-  const [sent, setSent] = useState(false);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const n = name.trim();
-    const m = message.trim();
-    if (!n || !m) return;
-    saveWishes([{ id: `${Date.now()}`, name: n, message: m, ts: Date.now() }, ...wishes].slice(0, 50));
-    setName("");
-    setMessage("");
-    setSent(true);
-    window.setTimeout(() => setSent(false), 3500);
-    if (D.wishesEndpointUrl) {
-      try {
-        await fetch(D.wishesEndpointUrl, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ clientId: D.clientId, name: n, message: m }),
-        });
-      } catch {
-        /* the blessing is still saved locally */
-      }
+    if (sending || !name.trim() || !message.trim()) return;
+    if (await send(name, message)) {
+      setName("");
+      setMessage("");
     }
   };
 
@@ -317,24 +258,24 @@ function Blessings() {
               Your Blessing Message
             </label>
             <textarea id="d3-msg" className={s.input} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Wishing you lifelong joy, good health, and abundant blessings…" required maxLength={400} rows={3} />
-            <button type="submit" className={s.maroonBtn}>
-              <IconSpark /> Send Your Blessings
+            <button type="submit" className={s.maroonBtn} disabled={sending}>
+              <IconSpark /> {sending ? "Sending…" : "Send Your Blessings"}
             </button>
-            <p className={`${s.sentNote} ${sent ? s.sentNoteIn : ""}`} role="status">
-              Thank you — your blessing means the world to us.
+            <p className={`${s.sentNote} ${note ? s.sentNoteIn : ""}`} role="status">
+              {note && note !== "sent" ? note : "Thank you — your blessing means the world to us."}
             </p>
           </form>
         </div>
       </section>
 
       <section className={`${s.card} ${s.cardFamily}`} data-fold style={bg("mangalyam-family-blessing.webp")}>
-        <div className={s.inner}>
+        <div ref={wallRef} className={s.inner}>
           <p className={s.kicker}>With love &amp; gratitude</p>
           <h2 className={s.h2}>Blessings &amp; Wishes</h2>
           <Orn />
           {wishes.length === 0 ? (
             <p className={s.empty}>
-              Be the first to bless {D.bride.name} &amp; {D.groom.name}.
+              {state === "error" ? "Blessings couldn't be loaded just now." : state === "loading" ? "Loading blessings…" : <>Be the first to bless {D.bride.name} &amp; {D.groom.name}.</>}
             </p>
           ) : (
             <ul className={s.wishes}>

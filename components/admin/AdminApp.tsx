@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { DESIGNS } from "@/lib/media/slots";
 import type { DesignId, GalleryPhoto, MediaConfig } from "@/lib/media/types";
+import WishesAdmin from "./WishesAdmin";
 import s from "./admin.module.css";
 
 type Storage = "blob" | "local" | "none";
@@ -115,7 +116,7 @@ export default function AdminApp() {
     <main className={s.page}>
       <header className={s.top}>
         <div>
-          <h1>Wedding images</h1>
+          <h1>Wedding admin</h1>
           <p className={s.sub}>Replace, reset or reorder images for each design. Changes go live without redeploying.</p>
         </div>
         <button
@@ -273,6 +274,8 @@ export default function AdminApp() {
           </section>
         </>
       )}
+
+      <WishesAdmin />
     </main>
   );
 }
