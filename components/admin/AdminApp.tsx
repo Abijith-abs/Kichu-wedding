@@ -208,7 +208,7 @@ export default function AdminApp() {
             <p className={s.sub}>
               {tab === "d2"
                 ? "Shown in the “A Few Frames” section. With no photos it keeps the placeholders."
-                : "Shown as a photo section on this page. It stays hidden until you add a photo."}{" "}
+                : "Your photos come first in “Our Moments”. Built-in photos fill the remaining places until you have added 8."}{" "}
               Drag to reorder, or use the arrows.
             </p>
             <label className={s.btn}>

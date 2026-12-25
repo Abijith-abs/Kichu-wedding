@@ -5,13 +5,16 @@ import { createPortal } from "react-dom";
 import { useMedia } from "@/components/MediaProvider";
 import s from "./photoShowcase.module.css";
 
-/** Shown until photos are added for this design in /admin. */
+/** Built-in photos. Photos added in /admin come first; these fill the gallery up to MIN_PHOTOS. */
 type Shot = { id: string; url: string; caption?: string; card?: string };
 const DEFAULTS: Shot[] = Array.from({ length: 10 }, (_, i) => {
   const n = String(i + 1).padStart(2, "0");
   // card-NN is the same photo framed for the 3:4 cards; photo-NN opens full size
   return { id: `default-${n}`, url: `/gallery/web/photo-${n}.webp`, card: `/gallery/web/card-${n}.webp` };
 });
+
+/** Enough different photos that the gallery never has to show the same one twice. */
+const MIN_PHOTOS = 8;
 
 const mod = (a: number, n: number) => ((a % n) + n) % n;
 
@@ -20,9 +23,8 @@ export default function PhotoShowcase({ variant, title = "Our Moments" }: { vari
   const { photos } = useMedia();
   const list = useMemo<Shot[]>(() => {
     if (!photos.length) return DEFAULTS;
-    return photos;
+    return [...photos, ...DEFAULTS.slice(0, Math.max(0, MIN_PHOTOS - photos.length))];
   }, [photos]);
-  // A ring needs enough panels to close; repeat short lists.
   const items = useMemo(() => {
     if (variant === "flow") {
       const half = Math.floor(list.length / 2);
@@ -31,8 +33,7 @@ export default function PhotoShowcase({ variant, title = "Our Moments" }: { vari
         return { ...list[i], i };
       });
     }
-    const times = Math.max(1, Math.ceil(8 / list.length));
-    return Array.from({ length: times }, () => list.map((p, i) => ({ ...p, i }))).flat();
+    return list.map((p, i) => ({ ...p, i }));
   }, [list, variant]);
   const n = items.length;
 
