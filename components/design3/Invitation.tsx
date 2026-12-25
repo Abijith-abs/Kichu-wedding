@@ -1,10 +1,21 @@
 "use client";
 
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import dynamic from "next/dynamic";
+import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { DESIGN3 as D } from "@/lib/design3";
 import { useMedia } from "@/components/MediaProvider";
-import PhotoGallery from "@/components/PhotoGallery";
+import PhotoShowcase from "@/components/motion/PhotoShowcase";
+import { use3D } from "@/components/motion/use3D";
+import { useSmoothScroll } from "@/components/motion/useSmoothScroll";
+import type { GarlandMode } from "@/components/three/GarlandCurtain";
 import s from "./design3.module.css";
+
+const GarlandCurtain = dynamic(() => import("@/components/three/GarlandCurtain"), { ssr: false });
+const Rings = dynamic(() => import("@/components/three/Rings"), { ssr: false });
+const DepthPhoto = dynamic(() => import("@/components/three/DepthPhoto"), { ssr: false });
 
 
 /* ───────────────────────── icons ───────────────────────── */
@@ -160,7 +171,9 @@ function Countdown() {
     <div className={s.countdown} role="timer" aria-label="Countdown to the wedding">
       {left.map((v, i) => (
         <div key={labels[i]} className={s.cdBox}>
-          <b>{pad(v)}</b>
+          <b key={v} className={s.flip}>
+            {pad(v)}
+          </b>
           <span>{labels[i]}</span>
         </div>
       ))}
@@ -290,7 +303,7 @@ function Blessings() {
 
   return (
     <>
-      <section id="blessings" className={`${s.card} ${s.cardPlain} ${s.reveal}`}>
+      <section id="blessings" className={`${s.card} ${s.cardPlain} ${s.cardForm}`} data-fold>
         <div className={s.inner}>
           <p className={s.kicker}>Ashirvad &amp; Blessings</p>
           <h2 className={s.h2}>Send Your Blessings</h2>
@@ -314,7 +327,7 @@ function Blessings() {
         </div>
       </section>
 
-      <section className={`${s.card} ${s.cardFamily} ${s.reveal}`} style={bg("mangalyam-family-blessing.webp")}>
+      <section className={`${s.card} ${s.cardFamily}`} data-fold style={bg("mangalyam-family-blessing.webp")}>
         <div className={s.inner}>
           <p className={s.kicker}>With love &amp; gratitude</p>
           <h2 className={s.h2}>Blessings &amp; Wishes</h2>
@@ -355,8 +368,22 @@ function chip(date: string) {
 }
 
 /* ───────────────────────── page ───────────────────────── */
+const DESKTOP = "(min-width: 900px)";
+const TABLET = "(min-width: 600px)";
+const subscribeScreen = (cb: () => void) => {
+  const qs = [DESKTOP, TABLET].map((q) => window.matchMedia(q));
+  qs.forEach((q) => q.addEventListener("change", cb));
+  return () => qs.forEach((q) => q.removeEventListener("change", cb));
+};
+// desktop: garlands frame the page · tablet: a toran along the top · phone: they leave
+const garlandMode = (): GarlandMode =>
+  window.matchMedia(DESKTOP).matches ? "frame" : window.matchMedia(TABLET).matches ? "toran" : "leave";
+
 export default function Invitation() {
-  const { bg } = useMedia();
+  const { bg, m } = useMedia();
+  const can3D = use3D();
+  const garlands = useSyncExternalStore(subscribeScreen, garlandMode, () => "leave" as GarlandMode);
+  const couple = m("couple.webp");
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
   const [openingKey, setOpeningKey] = useState(0);
@@ -364,6 +391,8 @@ export default function Invitation() {
   const [toast, setToast] = useState("");
   const audioRef = useRef<HTMLAudioElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+
+  useSmoothScroll(open);
 
   // Lock page scroll while the opening screen is showing.
   useEffect(() => {
@@ -375,22 +404,57 @@ export default function Invitation() {
     };
   }, [open]);
 
-  // Scroll-reveal for cards.
+  // Each card unfolds once, in its own time, when it scrolls into view. It is not tied to the
+  // scroll position, so nothing is left half open and nothing moves against the finger.
   useEffect(() => {
-    if (!open || !rootRef.current) return;
-    const nodes = rootRef.current.querySelectorAll<HTMLElement>(`.${s.reveal}`);
-    const io = new IntersectionObserver(
-      (entries) =>
-        entries.forEach((e) => {
-          if (e.isIntersecting) {
-            e.target.classList.add(s.revealed);
-            io.unobserve(e.target);
-          }
-        }),
-      { threshold: 0.08 }
-    );
-    nodes.forEach((n) => io.observe(n));
-    return () => io.disconnect();
+    if (!open || !rootRef.current || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    gsap.registerPlugin(ScrollTrigger);
+    const mm = gsap.matchMedia(rootRef);
+    mm.add({ book: DESKTOP, stack: "(max-width: 899.98px)" }, (c) => {
+      const book = !!c.conditions?.book;
+      gsap.utils.toArray<HTMLElement>("[data-fold]").forEach((card) => {
+        const b = card.getBoundingClientRect();
+        const left = b.left + b.width / 2 < window.innerWidth / 2;
+        // a card already on the first screen opens by itself instead of waiting for a scroll
+        const first = b.top + window.scrollY < window.innerHeight * 0.5;
+        gsap.from(card, {
+          // desktop cards open from the middle like book pages; elsewhere they fold up
+          ...(book
+            ? { rotateY: left ? -48 : 48, transformOrigin: left ? "100% 50%" : "0% 50%" }
+            : { rotateX: -24, y: 56, scale: 0.96, transformOrigin: "50% 0%" }),
+          opacity: 0,
+          transformPerspective: 1400,
+          duration: 1.3,
+          ease: "power3.out",
+          // plain, untransformed cards afterwards: cheap to scroll and sharp to read
+          clearProps: "transform,opacity",
+          ...(first ? {} : { scrollTrigger: { trigger: card, start: "clamp(top 90%)", once: true } }),
+        });
+      });
+      gsap.from("[data-rituals] > li", {
+        rotateY: -70,
+        x: -30,
+        opacity: 0,
+        transformPerspective: 800,
+        transformOrigin: "0% 50%",
+        duration: 0.8,
+        stagger: 0.13,
+        ease: "power3.out",
+        scrollTrigger: { trigger: "[data-rituals]", start: "top 78%", once: true },
+      });
+    });
+    // late photos, fonts or new blessings change the page height: measure again
+    let timer = 0;
+    const ro = new ResizeObserver(() => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => ScrollTrigger.refresh(), 200);
+    });
+    ro.observe(rootRef.current);
+    return () => {
+      window.clearTimeout(timer);
+      ro.disconnect();
+      mm.revert();
+    };
   }, [open]);
 
   const handleOpen = useCallback(() => {
@@ -450,6 +514,9 @@ export default function Invitation() {
     <div ref={rootRef} className={s.root}>
       {D.musicUrl && <audio ref={audioRef} src={D.musicUrl} loop preload="none" />}
       <Petals />
+      {can3D && (garlands !== "leave" || !open) && (
+        <GarlandCurtain key={`garlands-${openingKey}`} mode={garlands} away={open || closing} className={`${s.garlands} ${open ? s.garlandsBehind : ""}`} />
+      )}
 
       {!open && <Opening key={openingKey} onOpen={handleOpen} closing={closing} />}
 
@@ -499,7 +566,7 @@ export default function Invitation() {
         </section>
 
         {/* 2 · the couple */}
-        <section id="couple" className={`${s.card} ${s.cardCouple} ${s.reveal}`} style={bg("mangalyam-couple-bg.webp")}>
+        <section id="couple" className={`${s.card} ${s.cardCouple}`} data-fold style={bg("mangalyam-couple-bg.webp")}>
           <div className={s.inner}>
             <p className={s.kicker}>
               <span className={s.lamp}>✦</span> Two souls · one sacred path <span className={s.lamp}>✦</span>
@@ -508,11 +575,17 @@ export default function Invitation() {
             <Orn />
             <div className={s.pair}>
               <div>
+                <span className={s.arch}>
+                  <Image src={m("bride.webp")} alt={D.bride.name} fill sizes="200px" style={{ objectFit: "cover" }} />
+                </span>
                 <h3>{D.bride.name}</h3>
                 <p>{D.bride.parents}</p>
               </div>
               <i aria-hidden="true">&amp;</i>
               <div>
+                <span className={s.arch}>
+                  <Image src={m("groom.webp")} alt={D.groom.name} fill sizes="200px" style={{ objectFit: "cover" }} />
+                </span>
                 <h3>{D.groom.name}</h3>
                 <p>{D.groom.parents}</p>
               </div>
@@ -521,8 +594,17 @@ export default function Invitation() {
           </div>
         </section>
 
+        <section className={`${s.card} ${s.cardPortrait}`} data-fold>
+          <Image src={couple} alt={`${D.bride.name} and ${D.groom.name}`} fill sizes="500px" style={{ objectFit: "cover" }} />
+          {/* the depth map belongs to the built-in photo, so a replaced photo stays flat */}
+          {can3D && couple.startsWith("/designs/") && <DepthPhoto src={couple} depth={m("couple-depth.webp")} className={s.fill} />}
+          <p className={s.portraitName}>
+            {D.bride.name} <i>&amp;</i> {D.groom.name}
+          </p>
+        </section>
+
         {/* 3 · muhurtham + countdown */}
-        <section id="muhurtham" className={`${s.card} ${s.cardPlain} ${s.reveal}`}>
+        <section id="muhurtham" className={`${s.card} ${s.cardPlain} ${s.cardMuh}`} data-fold>
           <div className={s.inner}>
             <p className={s.kicker}>
               <span className={s.lamp}>🪔</span> Auspicious Muhurtham <span className={s.lamp}>🪔</span>
@@ -532,6 +614,7 @@ export default function Invitation() {
               {D.date.day} · {D.date.time}
             </p>
             <Orn />
+            {can3D && <Rings className={s.rings} />}
             <p className={s.kicker}>Solemnized with divine blessings</p>
             <Countdown />
             <div className={s.calBtns}>
@@ -547,11 +630,11 @@ export default function Invitation() {
         </section>
 
         {/* 4 · wedding rituals */}
-        <section id="rituals" className={`${s.card} ${s.cardRituals} ${s.reveal}`} style={bg("mangalyam-rituals-timeline.webp")}>
+        <section id="rituals" className={`${s.card} ${s.cardRituals}`} data-fold style={bg("mangalyam-rituals-timeline.webp")}>
           <div className={s.inner}>
             <p className={s.kicker}>Sacred Vivaha ceremonies</p>
             <h2 className={s.h2}>Wedding Rituals</h2>
-            <ul className={s.rituals}>
+            <ul className={s.rituals} data-rituals>
               {D.ceremonies.map((c) => {
                 const { m, d } = chip(c.date);
                 return (
@@ -574,7 +657,7 @@ export default function Invitation() {
         </section>
 
         {/* 5 · venue */}
-        <section id="venue" className={`${s.card} ${s.cardVenue} ${s.reveal}`} style={bg("mangalyam-venue-mandapam.webp")}>
+        <section id="venue" className={`${s.card} ${s.cardVenue}`} data-fold style={bg("mangalyam-venue-mandapam.webp")}>
           <div className={s.venueBox}>
             <p className={s.kicker}>
               <IconPin /> The Venue
@@ -589,11 +672,11 @@ export default function Invitation() {
         </section>
 
         {/* 6 · blessings form + list */}
-        <PhotoGallery title="Our Moments" />
+        <PhotoShowcase variant="flow" />
         <Blessings />
 
         {/* 7 · vedic union */}
-        <section id="union" className={`${s.card} ${s.cardUnion} ${s.reveal}`} style={bg("mangalyam-joint-family.webp")}>
+        <section id="union" className={`${s.card} ${s.cardUnion}`} data-fold style={bg("mangalyam-joint-family.webp")}>
           <div className={s.inner}>
             <div className={s.whiteBox}>
               <p className={s.kicker}>Sacred Vedic Union</p>

@@ -1,11 +1,22 @@
 "use client";
 
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { SplitText } from "gsap/SplitText";
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { DESIGN1 as D } from "@/lib/design1";
 import { useMedia } from "@/components/MediaProvider";
-import PhotoGallery from "@/components/PhotoGallery";
+import PhotoShowcase from "@/components/motion/PhotoShowcase";
+import { use3D } from "@/components/motion/use3D";
+import type { LampState } from "@/components/three/LampScene";
+import { useSmoothScroll } from "@/components/motion/useSmoothScroll";
 import s from "./design1.module.css";
+
+const PetalFall = dynamic(() => import("@/components/three/PetalFall"), { ssr: false });
+const LampScene = dynamic(() => import("@/components/three/LampScene"), { ssr: false });
+const DepthPhoto = dynamic(() => import("@/components/three/DepthPhoto"), { ssr: false });
 
 const MENU = [
   { href: "#invitation", label: "Invitation" },
@@ -94,7 +105,13 @@ function Opening({ onOpen, closing }: { onOpen: () => void; closing: boolean }) 
   }, []);
 
   return (
-    <div className={`${s.opening} ${closing ? s.openingClosing : ""}`} role="dialog" aria-label="Wedding invitation">
+    // Once the names are showing, a tap anywhere opens the invitation (the button's click bubbles up to here).
+    <div
+      className={`${s.opening} ${textIn ? s.openingReady : ""} ${closing ? s.openingClosing : ""}`}
+      role="dialog"
+      aria-label="Wedding invitation"
+      onClick={textIn ? onOpen : undefined}
+    >
       <div className={s.openStage}>
         <Image
           src={m("desk-bg-doorway-v1.webp")}
@@ -129,14 +146,21 @@ function Opening({ onOpen, closing }: { onOpen: () => void; closing: boolean }) 
             <Divider className={s.openDivider} />
           </div>
 
-          <button type="button" className={`${s.tapBtn} ${textIn ? s.tapBtnIn : ""}`} onClick={onOpen}>
+          <button type="button" className={`${s.tapBtn} ${textIn ? s.tapBtnIn : ""}`}>
             <IconHand />
-            <span>Tap to Open</span>
+            <span>Tap Anywhere to Open</span>
           </button>
         </div>
       </div>
 
-      <button type="button" className={s.skip} onClick={onOpen}>
+      <button
+        type="button"
+        className={s.skip}
+        onClick={(e) => {
+          e.stopPropagation();
+          onOpen();
+        }}
+      >
         Skip
       </button>
     </div>
@@ -170,18 +194,52 @@ function Controls({ visible, playing, onToggleMusic }: { visible: boolean; playi
 }
 
 /* ───────────────────────── sections ───────────────────────── */
-function Hero() {
+function Hero({ active }: { active: boolean }) {
   const { m } = useMedia();
+  const can3D = use3D();
+  const ref = useRef<HTMLElement>(null);
+
+  // Entrance: names rise letter by letter once the visitor walks through the door.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !active || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    gsap.registerPlugin(SplitText);
+    const ctx = gsap.context(() => {
+      const names = SplitText.create("[data-name]", { type: "chars" });
+      gsap
+        .timeline({ delay: 0.55 })
+        .from("[data-art]", { scale: 1.16, duration: 2.4, ease: "power3.out" }, 0)
+        .from("[data-line]", { opacity: 0, y: 22, duration: 0.9, stagger: 0.14, ease: "power2.out" }, 0.3)
+        .from("[data-script]", { clipPath: "inset(-30% 100% -30% -10%)", duration: 1.5, ease: "power2.inOut" }, 0.6)
+        .from(
+          names.chars,
+          { opacity: 0, yPercent: 70, rotateX: -95, transformPerspective: 500, transformOrigin: "50% 100%", duration: 0.9, stagger: 0.055, ease: "back.out(1.6)" },
+          1
+        );
+    }, el);
+    return () => ctx.revert();
+  }, [active]);
+
+  // Pointer parallax between the text and the artwork.
+  const onMove = (e: React.PointerEvent<HTMLElement>) => {
+    if (e.pointerType !== "mouse") return;
+    const b = e.currentTarget.getBoundingClientRect();
+    e.currentTarget.style.setProperty("--px", `${(e.clientX - b.left) / b.width - 0.5}`);
+    e.currentTarget.style.setProperty("--py", `${(e.clientY - b.top) / b.height - 0.5}`);
+  };
+
   return (
-    <section id="invitation" className={s.hero}>
+    <section id="invitation" ref={ref} className={s.hero} onPointerMove={onMove}>
       {/* phone artwork */}
-      <Image src={m("hero4-top-v2.webp")} alt="" width={941} height={565} priority sizes="100vw" className={s.heroTop} />
-      <Image src={m("hero4-bottom-v2.webp")} alt="" width={941} height={515} sizes="100vw" className={s.heroBottom} />
+      <Image src={m("hero4-top-v2.webp")} alt="" width={941} height={565} priority sizes="100vw" className={s.heroTop} data-art />
+      <Image src={m("hero4-bottom-v2.webp")} alt="" width={941} height={515} sizes="100vw" className={s.heroBottom} data-art />
       {/* desktop artwork */}
-      <Image src={m("hero5-wide-v2.webp")} alt="" width={1671} height={941} priority sizes="100vw" className={s.heroWide} />
+      <Image src={m("hero5-wide-v2.webp")} alt="" width={1671} height={941} priority sizes="100vw" className={s.heroWide} data-art />
+      {/* starts behind the closed door so nothing stalls when it opens */}
+      {can3D && <PetalFall className={s.heroPetals} />}
 
       <div className={s.heroText}>
-        <p className={s.eyebrow}>
+        <p className={s.eyebrow} data-line>
           You are
           <br />
           cordially invited
@@ -189,13 +247,13 @@ function Hero() {
           to the
         </p>
         <Divider />
-        <h1 className={s.heroScript}>Wedding</h1>
-        <p className={s.eyebrow}>Celebration of</p>
-        <h2 className={s.heroName}>{D.bride.name}</h2>
+        <h1 className={s.heroScript} data-script>Wedding</h1>
+        <p className={s.eyebrow} data-line>Celebration of</p>
+        <h2 className={s.heroName} data-name>{D.bride.name}</h2>
         <p className={s.heroAmp}>&amp;</p>
-        <h2 className={s.heroName}>{D.groom.name}</h2>
+        <h2 className={s.heroName} data-name>{D.groom.name}</h2>
         <Divider />
-        <p className={s.heroDate}>
+        <p className={s.heroDate} data-line>
           {D.date.day} · {D.date.display}
         </p>
       </div>
@@ -236,11 +294,81 @@ function Blessings() {
   );
 }
 
+/**
+ * Scroll-driven: the camera travels round the lamp while its wicks light and the pookalam opens.
+ * One timeline moves the values of one 3D scene, so scrolling back plays it in reverse.
+ */
+function LampBlessings() {
+  const { m } = useMedia();
+  const b = D.blessing;
+  const ref = useRef<HTMLElement>(null);
+  const lamp = useRef<LampState>({ orbit: -34, rise: 5, dist: 6.2, look: 2.5, fov: 34, fire: [0, 0, 0, 0, 0], bloom: 0 });
+  const [phase, setPhase] = useState(0);
+
+  useEffect(() => {
+    gsap.registerPlugin(ScrollTrigger);
+    const v = lamp.current;
+    const ctx = gsap.context(() => {
+      const tl = gsap.timeline({
+        scrollTrigger: {
+          trigger: ref.current,
+          start: "top top",
+          end: "bottom bottom",
+          scrub: 0.7,
+          onUpdate: ({ progress: p }) => setPhase(p < 0.34 ? 0 : p < 0.68 ? 1 : 2),
+        },
+      });
+      tl.to(v, { orbit: 26, duration: 1, ease: "sine.inOut" }, 0)
+        .to(v, { dist: 13.6, look: 0.95, duration: 0.92, ease: "power2.inOut" }, 0.08)
+        .to(v, { rise: 35, duration: 0.86, ease: "sine.inOut" }, 0.14)
+        .to(v, { fov: 37, duration: 1, ease: "none" }, 0)
+        .to(v, { bloom: 1, duration: 0.8, ease: "none" }, 0.12);
+      v.fire.forEach((_, i) => tl.to(v.fire, { [i]: 1, duration: 0.09, ease: "power2.out" }, 0.04 + i * 0.055));
+    });
+    return () => ctx.revert();
+  }, []);
+
+  const cls = (i: number) => `${s.verse} ${phase === i ? s.verseIn : ""} ${phase > i ? s.verseOut : ""}`;
+  return (
+    <>
+      <div className={s.dusk} aria-hidden="true" />
+      <section id="blessings" ref={ref} className={s.lampSec}>
+        <div className={s.lampPin}>
+          <LampScene state={lamp} className={s.lampCanvas} />
+          <div className={s.verses}>
+            <div className={cls(0)}>
+              <span className={s.ganesha} style={{ ["--icon" as string]: `url(${m("bless-icon-v2.webp")})` }} role="img" aria-label="Ganesha" />
+              <p className={s.verseTitle}>॥ ശ്രീ ഗണേശായ നമഃ ॥</p>
+            </div>
+            <div className={cls(1)}>
+              <p className={s.verseMal}>
+                {b.sanskrit[0]}
+                <br />
+                {b.sanskrit[1]}
+              </p>
+              <p className={s.verseLatin}>
+                {b.transliteration[0]}
+                <br />
+                {b.transliteration[1]}
+              </p>
+            </div>
+            <div className={cls(2)}>
+              <p className={s.verseText}>“{b.translation}”</p>
+              <p className={s.verseSource}>{b.source}</p>
+            </div>
+          </div>
+        </div>
+      </section>
+      <div className={s.dawn} aria-hidden="true" />
+    </>
+  );
+}
+
 const differs = (a: string, b: string) => a !== b;
 
 function Frame({ photo, initial, label }: { photo: string; initial: string; label: string }) {
   return (
-    <div className={s.frame}>
+    <div className={s.frame} onPointerMove={tilt} onPointerLeave={untilt}>
       <div className={s.frameInner}>
         {photo ? (
           <Image src={photo} alt={label} fill sizes="200px" style={{ objectFit: "cover" }} />
@@ -254,11 +382,25 @@ function Frame({ photo, initial, label }: { photo: string; initial: string; labe
   );
 }
 
+/** Leans a card towards the pointer. */
+const tilt = (e: React.PointerEvent<HTMLElement>) => {
+  if (e.pointerType !== "mouse") return;
+  const b = e.currentTarget.getBoundingClientRect();
+  e.currentTarget.style.setProperty("--ry", `${((e.clientX - b.left) / b.width - 0.5) * 26}deg`);
+  e.currentTarget.style.setProperty("--rx", `${(0.5 - (e.clientY - b.top) / b.height) * 22}deg`);
+};
+const untilt = (e: React.PointerEvent<HTMLElement>) => {
+  e.currentTarget.style.setProperty("--rx", "0deg");
+  e.currentTarget.style.setProperty("--ry", "0deg");
+};
+
 function Story() {
   const { m } = useMedia();
+  const can3D = use3D();
+  const couple = m("couple.webp");
   return (
     <section id="story" className={`${s.sec} ${s.secStory}`}>
-      <div className={s.col}>
+      <div className={`${s.col} ${s.colStory}`}>
         <div className={s.orn}>
           <Image src={m("os3-top-v1.webp")} alt="" width={1024} height={332} sizes="(min-width:768px) 560px, 100vw" className={`${s.img} ${s.fadeTop}`} />
           <h2 className={s.ornTitle}>Our Story</h2>
@@ -267,7 +409,7 @@ function Story() {
         <div className={`${s.storyBody} ${s.reveal}`}>
           <Divider className={s.storyDivider} />
           <div className={`${s.person} ${s.personA}`}>
-            <Frame photo={D.bride.photo} initial={D.bride.name[0]} label={D.bride.name} />
+            <Frame photo={D.bride.photo || m("bride.webp")} initial={D.bride.name[0]} label={D.bride.name} />
             <div className={s.personText}>
               <h3>{D.bride.name}</h3>
               <i className={s.tinyDivider} aria-hidden="true" />
@@ -281,13 +423,20 @@ function Story() {
               <i className={s.tinyDivider} aria-hidden="true" />
               <p className={s.parents}>{D.groom.parents}</p>
             </div>
-            <Frame photo={D.groom.photo} initial={D.groom.name[0]} label={D.groom.name} />
+            <Frame photo={D.groom.photo || m("groom.webp")} initial={D.groom.name[0]} label={D.groom.name} />
           </div>
 
           <div className={s.heartRule} aria-hidden="true">
             <span />
             <Heart size={18} />
             <span />
+          </div>
+          <div className={s.portrait} onPointerMove={tilt} onPointerLeave={untilt}>
+            <div className={s.portraitInner}>
+              <Image src={couple} alt={`${D.bride.name} and ${D.groom.name}`} fill sizes="(min-width:768px) 460px, 84vw" style={{ objectFit: "cover" }} />
+              {/* the depth map belongs to the built-in photo, so a replaced photo stays flat */}
+              {can3D && couple.startsWith("/designs/") && <DepthPhoto src={couple} depth={m("couple-depth.webp")} className={s.portraitDepth} />}
+            </div>
           </div>
           <p className={s.storyText}>{D.storyText}</p>
 
@@ -394,7 +543,7 @@ function Wishes() {
 
   return (
     <section id="wishes" className={`${s.sec} ${s.secWishes}`}>
-      <div className={s.col}>
+      <div className={`${s.col} ${s.colWishes}`}>
         <Image src={m("wh-topknot-phone-v1.webp")} alt="" width={1024} height={106} sizes="(min-width:768px) 560px, 100vw" className={`${s.img} ${s.fadeTop}`} />
         <div className={`${s.wishHead} ${s.reveal}`}>
           <span className={s.lotus} aria-hidden="true">
@@ -504,8 +653,11 @@ export default function Invitation() {
   const [closing, setClosing] = useState(false);
   const [openingKey, setOpeningKey] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const can3D = use3D();
   const audioRef = useRef<HTMLAudioElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+
+  useSmoothScroll(open);
 
   // Lock page scroll while the opening screen is showing.
   useEffect(() => {
@@ -533,7 +685,7 @@ export default function Invitation() {
     );
     nodes.forEach((n) => io.observe(n));
     return () => io.disconnect();
-  }, [open]);
+  }, [open, can3D]);
 
   const handleOpen = useCallback(() => {
     if (closing || open) return;
@@ -574,10 +726,10 @@ export default function Invitation() {
       <Controls visible={open || closing} playing={playing} onToggleMusic={toggleMusic} />
 
       <main className={`${s.main} ${open || closing ? s.mainIn : ""}`}>
-        <Hero />
-        <Blessings />
+        <Hero active={open || closing} />
+        {can3D ? <LampBlessings /> : <Blessings />}
         <Story />
-        <PhotoGallery title="Our Moments" />
+        <PhotoShowcase variant="ring" />
         <Wishes />
         <Thanks onReplay={replay} />
       </main>

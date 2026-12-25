@@ -123,6 +123,7 @@
   opacity: 0;
   pointer-events: none;
 }
+.openingReady { cursor: pointer; }
 .openStage {
   position: absolute;
   inset: 0;
@@ -228,6 +229,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  white-space: nowrap;
   padding: 11px 22px;
   border: 0;
   border-radius: 999px;
@@ -944,4 +946,266 @@
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: #9a7b66;
+}
+
+/* ============================================================
+   3D upgrade
+   ============================================================ */
+
+/* walking through the door */
+.opening {
+  transform-origin: 50% 46%;
+  transition: opacity 1s ease 0.25s, transform 1.35s cubic-bezier(0.6, 0, 0.35, 1);
+}
+.openingClosing {
+  transform: scale(2.7);
+}
+
+.heroPetals {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.heroTop, .heroBottom, .heroWide {
+  translate: calc(var(--px, 0) * -22px) calc(var(--py, 0) * -14px);
+  transition: translate 0.35s ease-out;
+}
+.heroText {
+  translate: calc(var(--px, 0) * 16px) calc(var(--py, 0) * 10px);
+  transition: translate 0.35s ease-out;
+}
+@media (min-width: 900px) {
+  .heroWide {
+    inset: -16px -24px;
+    width: calc(100% + 48px);
+    height: calc(100% + 32px);
+  }
+  /* keeps the date clear of the temple artwork */
+  .heroText {
+    padding-bottom: calc(var(--u) * 24);
+  }
+}
+
+/* the lamp */
+.dusk, .dawn {
+  height: 34vh;
+}
+.dusk { background: linear-gradient(#fffbf7, #f3cfae 28%, #a8404a 62%, #180106); }
+.dawn { background: linear-gradient(#180106, #a8404a 38%, #f3cfae 72%, #fef8f3); }
+.lampSec {
+  position: relative;
+  height: 360vh;
+  background: #180106;
+}
+.lampPin {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+.lampCanvas {
+  position: absolute;
+  inset: 0;
+}
+.verses {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 40%;
+  container-type: inline-size;
+  background: linear-gradient(rgba(24, 1, 6, 0.8) 45%, transparent);
+}
+.verse {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 58px 22px 0;
+  text-align: center;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(26px);
+  filter: blur(6px);
+  transition: opacity 0.6s ease, transform 0.7s ease, filter 0.6s ease, visibility 0s 0.6s;
+}
+.verseOut { transform: translateY(-26px); }
+.verseIn {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  filter: none;
+  transition-delay: 0.25s, 0.25s, 0.25s, 0.25s;
+}
+.verse .ganesha {
+  width: 74px;
+  max-width: none;
+  margin: 0;
+  background: #f2c36b;
+}
+.verseTitle {
+  font-family: var(--mal);
+  font-weight: 600;
+  font-size: clamp(19px, 5.4cqw, 30px);
+  color: #f7d48c;
+}
+.verseMal {
+  font-family: var(--mal);
+  font-size: clamp(15px, 4.1cqw, 24px);
+  line-height: 1.8;
+  color: #fbe3b4;
+}
+.verseLatin {
+  font-style: italic;
+  font-size: clamp(14px, 3.7cqw, 19px);
+  line-height: 1.5;
+  color: #e2b98e;
+}
+.verseText {
+  max-width: 30em;
+  font-style: italic;
+  font-weight: 500;
+  font-size: clamp(18px, 4.9cqw, 30px);
+  line-height: 1.4;
+  color: #fff0d2;
+}
+.verseSource {
+  font-size: 13px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #f2c36b;
+}
+@media (min-width: 900px) and (orientation: landscape) {
+  .verses {
+    right: auto;
+    width: 48%;
+    height: 100%;
+    background: linear-gradient(90deg, rgba(24, 1, 6, 0.62) 55%, transparent);
+  }
+  .verse { padding: 0 5vw 0 7vw; gap: 22px; }
+  .verse .ganesha { width: 112px; }
+}
+
+/* portraits */
+.frame {
+  transform: perspective(700px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform 0.25s ease-out;
+}
+.frame::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 40%, rgba(255, 255, 255, 0.42) 50%, transparent 60%) 0 0 / 280% 100%;
+  animation: sheen 5.5s ease-in-out infinite;
+}
+@keyframes sheen {
+  0%, 55% { background-position: 130% 0; }
+  100% { background-position: -60% 0; }
+}
+.portrait {
+  position: relative;
+  width: 84cqw;
+  max-width: 440px;
+  aspect-ratio: 4 / 5;
+  margin: 2cqw auto 8cqw;
+  padding: 6px;
+  border-radius: 999px 999px 22px 22px;
+  background: linear-gradient(140deg, #f7e2a4, #b8842a 45%, #f0d27e 70%, #a8741f);
+  box-shadow: 0 26px 60px rgba(138, 18, 48, 0.25);
+}
+.portraitInner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+  isolation: isolate;
+}
+.portraitDepth {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .frame::after { animation: none; }
+  .openingClosing { transform: none; }
+}
+
+/* ============================================================
+   Tablet
+   ============================================================ */
+@media (min-width: 600px) and (max-width: 899.98px) {
+  /* the title sits between the hanging lamp and the temple */
+  .hero { --u: 0.68cqw; }
+  .heroText { padding: 34cqw 16px 41cqw; }
+
+  .col { max-width: 680px; }
+  .orn { max-width: 600px; margin: 0 auto; }
+  .storyBody { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; padding: 0 32px; margin-top: -20px; }
+  .storyBody > * { grid-column: 1 / -1; }
+  .storyBody > .person { grid-column: auto; flex-direction: column; justify-content: flex-start; gap: 18px; margin: 0; }
+  .storyBody > .personB { flex-direction: column-reverse; justify-content: flex-end; }
+  .person .frame { width: 230px; max-width: none; }
+  .person .parents { max-width: 230px; font-size: 17px; }
+  .portrait { width: 100%; max-width: 540px; }
+  .storyText { font-size: 22px; }
+  .when { width: 100%; max-width: none; margin-top: 44px; padding: 36px; }
+}
+
+/* ============================================================
+   Desktop: portraits stand either side of the arch
+   ============================================================ */
+@media (min-width: 900px) {
+  .colStory, .colWishes { max-width: 1160px; padding: 0 32px; }
+  .colStory > .orn, .colStory > .img, .colWishes > .img { max-width: 600px; margin-left: auto; margin-right: auto; }
+  .storyBody {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 420px) minmax(0, 1fr);
+    grid-template-areas: "rule rule rule" "bride arch groom" "text text text" "when when when";
+    align-items: center;
+    column-gap: 36px;
+    padding: 0;
+    margin-top: -20px;
+  }
+  .storyDivider { grid-area: rule; width: 120px; margin-bottom: 26px; }
+  .storyBody > .heartRule { display: none; }
+  .storyBody > .person { flex-direction: column; gap: 20px; margin: 0; }
+  .storyBody > .personA { grid-area: bride; }
+  .storyBody > .personB { grid-area: groom; flex-direction: column-reverse; }
+  .person .frame { width: min(240px, 100%); max-width: none; }
+  .person .personText h3 { font-size: 38px; }
+  .person .parents { max-width: 230px; font-size: 17px; }
+  .person .tinyDivider { width: 110px; margin: 10px auto; }
+  .portrait {
+    grid-area: arch;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    transform: perspective(1200px) rotateX(calc(var(--rx, 0deg) * 0.35)) rotateY(calc(var(--ry, 0deg) * 0.35));
+    transition: transform 0.3s ease-out;
+  }
+  .storyText { grid-area: text; max-width: 640px; margin-top: 46px; font-size: 23px; }
+  .when { grid-area: when; width: 100%; max-width: 640px; margin-top: 40px; padding: 34px; }
+  .whenVenue { margin-top: 18px; }
+  .pill { margin-top: 20px; }
+
+  .colWishes { display: grid; grid-template-columns: 1fr 1fr; column-gap: 56px; align-items: start; }
+  .colWishes > .img { grid-column: 1 / -1; }
+  .colWishes > .imgTuck { display: none; }
+  .colWishes > .img:not(.fadeTop) { order: 3; }
+  .wishHead, .wishList { padding: 0 0 30px; margin-top: 0; }
+  .wishHead .divider, .wishList .divider { margin-top: 14px; }
+  .wishIntro { margin: 22px auto 26px; }
+  .form { gap: 16px; max-width: none; }
+  .lotus, .heartIcon { height: 26px; margin-bottom: 8px; }
+  .emptyWishes { margin-top: 26px; }
+  .cards { gap: 14px; margin-top: 26px; max-height: 420px; overflow-y: auto; }
 }
