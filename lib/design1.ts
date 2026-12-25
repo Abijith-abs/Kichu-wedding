@@ -37,7 +37,7 @@ export const DESIGN1 = {
   },
 
   /** Background music. Empty = no music button is shown. */
-  musicUrl: "/designs/1/a-thousand-years-piano.mp3",
+  musicUrl: "/music/vaibhavam.mp3",
 
   /**
    * Optional endpoint that receives guest wishes as JSON

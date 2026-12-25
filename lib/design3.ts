@@ -42,7 +42,7 @@ export const DESIGN3 = {
   })),
 
   /** Background music. Empty string = no sound button. */
-  musicUrl: "/designs/3/a-thousand-years-piano.mp3",
+  musicUrl: "/music/vaibhavam.mp3",
 
   /**
    * Optional endpoint that receives guest blessings as JSON
