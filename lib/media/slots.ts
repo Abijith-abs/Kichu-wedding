@@ -2,6 +2,8 @@ import type { DesignId } from "./types";
 
 export type Slot = { id: string; file: string; label: string; note?: string };
 
+// `id` and `base` are storage keys, not URLs: uploaded images are saved under them.
+// The page for d3 lives at /2 and the page for d2 at /3, so keep the ids as they are.
 export const DESIGNS: { id: DesignId; route: string; name: string; base: string; slots: Slot[] }[] = [
   {
     id: "d1",
@@ -27,16 +29,9 @@ export const DESIGNS: { id: DesignId; route: string; name: string; base: string;
     ].map((s) => ({ ...s, id: `d1/${s.file}` })),
   },
   {
-    id: "d2",
-    route: "/2",
-    name: "Design 2 · Maroon & gold",
-    base: "/designs/2",
-    slots: [],
-  },
-  {
     id: "d3",
-    route: "/3",
-    name: "Design 3 · Mangalyam",
+    route: "/2",
+    name: "Design 2 · Mangalyam",
     base: "/designs/3",
     slots: [
       { file: "mangalyam-opening-poster.webp", label: "Opening poster" },
@@ -48,6 +43,13 @@ export const DESIGNS: { id: DesignId; route: string; name: string; base: string;
       { file: "mangalyam-family-blessing.webp", label: "Blessings card background" },
       { file: "mangalyam-joint-family.webp", label: "Sacred Union card background" },
     ].map((s) => ({ ...s, id: `d3/${s.file}` })),
+  },
+  {
+    id: "d2",
+    route: "/3",
+    name: "Design 3 · Maroon & gold",
+    base: "/designs/2",
+    slots: [],
   },
 ];
 

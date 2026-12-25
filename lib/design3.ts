@@ -1,5 +1,5 @@
 // ============================================================
-//  lib/design3.ts  —  CONTENT FOR DESIGN /3  ("Mangalyam" cards)
+//  lib/design3.ts  —  CONTENT FOR DESIGN /2  ("Mangalyam" cards)
 //  Names, date, venue and ceremonies come from lib/constants.ts so
 //  every design stays in sync. Design-specific bits live here.
 // ============================================================
